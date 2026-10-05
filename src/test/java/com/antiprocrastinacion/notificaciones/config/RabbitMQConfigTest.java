@@ -2,11 +2,16 @@ package com.antiprocrastinacion.notificaciones.config;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AcknowledgeMode;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -58,19 +63,22 @@ class RabbitMQConfigTest {
     }
 
     @Test
-    void rabbitListenerContainerFactory_hasJackson2JsonConverter() {
+    void rabbitListenerContainerFactory_deliversJsonBodyAsString() {
         SimpleRabbitListenerContainerFactory factory = buildFactory();
 
-        Object converter = ReflectionTestUtils.getField(factory, "messageConverter");
+        MessageConverter converter = (MessageConverter)
+                ReflectionTestUtils.getField(factory, "messageConverter");
+        MessageProperties props = new MessageProperties();
+        props.setContentType("application/json");
+        Message message = new Message("{\"eventType\":\"streak_broken\"}".getBytes(StandardCharsets.UTF_8), props);
 
-        assertThat(converter).isInstanceOf(Jackson2JsonMessageConverter.class);
+        assertThat(converter.fromMessage(message)).isEqualTo("{\"eventType\":\"streak_broken\"}");
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────
 
     private SimpleRabbitListenerContainerFactory buildFactory() {
         return config.rabbitListenerContainerFactory(
-                mock(ConnectionFactory.class),
-                config.messageConverter());
+                mock(ConnectionFactory.class));
     }
 }
