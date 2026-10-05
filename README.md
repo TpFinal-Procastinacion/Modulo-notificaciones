@@ -7,10 +7,46 @@ No expone endpoints HTTP. Se mantiene vivo mientras escucha las tres colas.
 
 ---
 
+## Inicio rápido
+
+### 1. Ir a la carpeta del proyecto
+
+```bash
+cd /home/Alumno26.SEIJAS.PROCOPIO.Juan@ipm.edu.ar/2026-MTN-UsoCelular-Modulo-Notificaciones
+```
+
+### 2. Levantar RabbitMQ
+docker start rabbitmq
+
+docker rm -f rabbitmq
+
+```bash
+docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+```
+
+### 3. Construir la imagen
+
+```bash
+docker build -t notificaciones .
+```
+
+### 4. Correr el módulo
+
+```bash
+docker run --rm --env-file .env --network host notificaciones
+```
+
+El módulo está corriendo cuando aparece esta línea en los logs:
+
+```
+Started NotificacionesApplication in X.XXX seconds
+```
+
+---
+
 ## Requisitos previos
 
-- Docker (recomendado) **o** Java 17 + Maven 3.9
-- Instancia de RabbitMQ accesible (local con Docker o servicio en la nube)
+- **Docker Desktop** instalado y corriendo (no hace falta Java ni Maven)
 - Proyecto Firebase con Firestore habilitado y una Service Account con los
   roles **Firebase Admin SDK Administrator Service Agent** y **Cloud Datastore User**
 
@@ -48,42 +84,219 @@ base64 service-account.json | tr -d '\n'
 
 ---
 
-## Arranque local
+## Cómo levantar con Docker (paso a paso)
 
-### Con Docker (recomendado)
+> Necesitás tener **Docker Desktop** instalado y corriendo antes de empezar.
+> No hace falta instalar Java ni Maven.
+
+---
+
+### Paso 1 — clonar el repositorio
 
 ```bash
-cp .env.example .env
-# editar .env con los valores reales
-
-docker build -t notificaciones .
-docker run --rm --env-file .env notificaciones
+git clone <url-del-repo>
+cd 2026-MTN-UsoCelular-Modulo-Notificaciones
 ```
 
-### Con Maven
+---
+
+### Paso 2 — levantar RabbitMQ
+
+El módulo necesita un broker de mensajería para funcionar. Levantá uno con Docker:
 
 ```bash
-export FIREBASE_PROJECT_ID=mi-proyecto
-export FIREBASE_SERVICE_ACCOUNT_JSON=<base64>
-export RABBITMQ_HOST=localhost
-export RABBITMQ_PORT=5672
-export RABBITMQ_USER=guest
-export RABBITMQ_PASS=guest
-
-mvn spring-boot:run
-```
-
-### RabbitMQ local con Docker
-
-Si no tenés una instancia de RabbitMQ disponible:
-
-```bash
-docker run -d --name rabbitmq \
-  -p 5672:5672 -p 15672:15672 \
+docker run -d \
+  --name rabbitmq \
+  -p 5672:5672 \
+  -p 15672:15672 \
   rabbitmq:3-management
 ```
 
-Panel de administración en `http://localhost:15672` (usuario `guest` / `guest`).
+Verificá que RabbitMQ quedó corriendo:
+
+```bash
+docker ps
+```
+
+Deberías ver una línea con `rabbitmq` en la columna `NAMES` y `Up` en `STATUS`.
+
+> El panel web de RabbitMQ queda disponible en **http://localhost:15672**
+> (usuario: `guest`, contraseña: `guest`). Lo vas a usar más adelante para probar.
+
+---
+
+### Paso 3 — crear y completar el archivo `.env`
+
+Copiá el archivo de ejemplo:
+
+```bash
+cp .env.example .env
+```
+
+Abrí `.env` con cualquier editor de texto y completalo con tus valores reales:
+
+```
+FIREBASE_PROJECT_ID=nombre-de-tu-proyecto-firebase
+FIREBASE_SERVICE_ACCOUNT_JSON=el-base64-de-tu-service-account
+RABBITMQ_HOST=localhost
+RABBITMQ_PORT=5672
+RABBITMQ_USER=guest
+RABBITMQ_PASS=guest
+```
+
+> **Linux:** dejá `RABBITMQ_HOST=localhost`.
+> **macOS / Windows:** cambiá `localhost` por `host.docker.internal`, porque
+> en esos sistemas Docker corre en una VM y no puede alcanzar el `localhost`
+> de tu máquina directamente.
+
+---
+
+### Paso 4 — construir la imagen Docker
+
+Este comando descarga las dependencias y compila el JAR dentro de un contenedor.
+La primera vez tarda unos minutos; las siguientes es mucho más rápido.
+
+```bash
+docker build -t notificaciones .
+```
+
+Cuando termine vas a ver algo como:
+
+```
+Successfully built xxxxxxxx
+Successfully tagged notificaciones:latest
+```
+
+---
+
+### Paso 5 — ejecutar el módulo
+
+**Linux:**
+```bash
+docker run --rm --env-file .env --network host notificaciones
+```
+
+**macOS / Windows:**
+```bash
+docker run --rm --env-file .env notificaciones
+```
+
+> `--network host` en Linux hace que el contenedor use la red de tu máquina
+> directamente, así puede hablar con el RabbitMQ de `localhost`.
+> En macOS/Windows ese flag no existe, pero ya configuraste `host.docker.internal`
+> en el `.env` del paso anterior, así que no hace falta.
+
+---
+
+### Señales de que arrancó bien
+
+En la terminal donde corre el contenedor vas a ver logs similares a estos:
+
+```
+o.s.a.r.c.CachingConnectionFactory  : Created new connection: ... localhost:5672
+o.s.b.SpringApplication              : Started NotificacionesApplication in 4.321 seconds
+```
+
+Si alguna variable del `.env` está vacía o faltante, el servicio para solo
+y muestra exactamente cuál es el problema:
+
+```
+java.lang.IllegalStateException: Missing required environment variable: FIREBASE_PROJECT_ID
+```
+
+En ese caso revisá el `.env`, corregí el valor y volvé a ejecutar el `docker run`.
+
+---
+
+## Tutorial: cómo probar que el módulo funciona
+
+El módulo no expone endpoints HTTP — solo escucha colas de RabbitMQ.
+Cada cola tiene una notificación fija asociada:
+
+| Cola | Notificación que envía | A quién |
+|---|---|---|
+| `streak_broken` | "¡Tu racha se interrumpió!" | Al `userId` del mensaje |
+| `challenge_ended` | "¡Ganaste el desafío!" | Al ganador guardado en Firestore |
+| `ranking_changed` | "Te pasaron en el ranking" | A quienes bajaron de posición |
+
+La forma de probar es **mandar un mensaje a una cola y leer los logs**.
+El campo `routing_key` del comando es el nombre de la cola destino.
+
+---
+
+### Comandos para enviar mensajes (desde la terminal)
+
+**streak_broken** — notifica a un usuario que perdió su racha:
+
+```bash
+curl -s -u guest:guest \
+  -H "Content-Type: application/json" \
+  -X POST http://localhost:15672/api/exchanges/%2F/amq.default/publish \
+  -d '{
+    "properties":       {"content_type":"text/plain","delivery_mode":2},
+    "routing_key":      "streak_broken",
+    "payload":          "{\"eventType\":\"streak_broken\",\"userId\":\"juan123\",\"groupId\":\"grupo1\",\"timestamp\":\"2026-09-29T10:00:00Z\"}",
+    "payload_encoding": "string"
+  }'
+```
+
+**challenge_ended** — notifica al ganador de un desafío (lo busca en Firestore):
+
+```bash
+curl -s -u guest:guest \
+  -H "Content-Type: application/json" \
+  -X POST http://localhost:15672/api/exchanges/%2F/amq.default/publish \
+  -d '{
+    "properties":       {"content_type":"text/plain","delivery_mode":2},
+    "routing_key":      "challenge_ended",
+    "payload":          "{\"eventType\":\"challenge_ended\",\"groupId\":\"grupo1\",\"challengeId\":\"desafio1\",\"timestamp\":\"2026-09-29T10:00:00Z\"}",
+    "payload_encoding": "string"
+  }'
+```
+
+**ranking_changed** — notifica a quienes bajaron de posición:
+
+```bash
+curl -s -u guest:guest \
+  -H "Content-Type: application/json" \
+  -X POST http://localhost:15672/api/exchanges/%2F/amq.default/publish \
+  -d '{
+    "properties":       {"content_type":"text/plain","delivery_mode":2},
+    "routing_key":      "ranking_changed",
+    "payload":          "{\"eventType\":\"ranking_changed\",\"groupId\":\"grupo1\",\"previousRanking\":[{\"userId\":\"juan123\",\"rank\":1}],\"newRanking\":[{\"userId\":\"juan123\",\"rank\":2}],\"timestamp\":\"2026-09-29T10:00:00Z\"}",
+    "payload_encoding": "string"
+  }'
+```
+
+---
+
+### Qué vas a ver en los logs
+
+```
+WARN  FCM userId=juan123 groupId=grupo1 event=streak_broken result=SKIPPED_NO_TOKEN
+```
+→ El mensaje llegó y se procesó. `juan123` no tiene token FCM en Firestore.
+**Esto es lo esperado en pruebas** — confirma que el módulo funciona.
+
+```
+INFO  FCM userId=juan123 groupId=grupo1 event=streak_broken result=SENT
+```
+→ La notificación push llegó al celular del usuario.
+
+```
+ERROR streak_broken payload malformed error=...
+```
+→ El JSON que mandaste está mal formado.
+
+---
+
+### Verificar desde el panel de RabbitMQ
+
+Abrí **http://localhost:15672** → pestaña **Queues and Streams**:
+
+- **Ready = 0** en las tres colas → el módulo está consumiendo normalmente.
+- El contador **Acked** sube con cada mensaje procesado.
+- También podés publicar mensajes desde ahí: clic en una cola → sección **Publish message** → pegá el JSON en **Payload** → **Publish message**.
 
 ---
 

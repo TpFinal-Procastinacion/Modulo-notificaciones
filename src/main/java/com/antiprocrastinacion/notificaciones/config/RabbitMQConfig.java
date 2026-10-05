@@ -1,5 +1,6 @@
 package com.antiprocrastinacion.notificaciones.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.amqp.core.AcknowledgeMode;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
@@ -25,6 +26,11 @@ public class RabbitMQConfig {
     @Bean
     public Queue streakBrokenQueue() {
         return QueueBuilder.durable("streak_broken").build();
+    }
+
+    @Bean
+    public ObjectMapper objectMapper() {
+        return new ObjectMapper();
     }
 
     @Bean
