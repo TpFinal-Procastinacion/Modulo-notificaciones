@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 
@@ -86,6 +87,45 @@ public class FirestoreReadRepository {
             Thread.currentThread().interrupt();
             throw new RuntimeException(
                     "Firestore read interrupted groupId=" + groupId + " challengeId=" + challengeId, e);
+        }
+    }
+
+    public List<String> getGroupMemberIds(String groupId) {
+        try {
+            return firestore
+                    .collection("groups")
+                    .document(groupId)
+                    .collection("members")
+                    .get().get()
+                    .getDocuments().stream()
+                    .map(DocumentSnapshot::getId)
+                    .toList();
+        } catch (ExecutionException e) {
+            throw new RuntimeException("Firestore read failed groupId=" + groupId, e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Firestore read interrupted groupId=" + groupId, e);
+        }
+    }
+
+    public Optional<String> getDisplayName(String userId) {
+        try {
+            DocumentSnapshot doc = firestore
+                    .collection("users")
+                    .document(userId)
+                    .get().get();
+
+            if (!doc.exists()) {
+                return Optional.empty();
+            }
+            String name = doc.getString("displayName");
+            return StringUtils.hasText(name) ? Optional.of(name) : Optional.empty();
+
+        } catch (ExecutionException e) {
+            throw new RuntimeException("Firestore read failed userId=" + userId, e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Firestore read interrupted userId=" + userId, e);
         }
     }
 }

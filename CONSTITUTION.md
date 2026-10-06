@@ -78,7 +78,7 @@ Reglas generales:
 - Fechas siempre ISO-8601 en UTC
 - Este servicio solo **consume** de estas colas, **nunca publica** en ellas
 
-Tres colas, todas **durables**, mensajes **persistentes**.
+Siete colas, todas **durables**, mensajes **persistentes**.
 El nombre de la cola es igual al `eventType`.
 
 ### `ranking_changed`
@@ -115,6 +115,66 @@ El nombre de la cola es igual al `eventType`.
 }
 ```
 
+### `challenge_started`
+
+Se publica cuando un desafío pasa a `status: "active"` (creado ya activo, o
+cambiado a activo). Destinatarios: todos los miembros del grupo.
+
+```json
+{
+  "eventType": "challenge_started",
+  "groupId": "string",
+  "challengeId": "string",
+  "timestamp": "ISO-8601"
+}
+```
+
+### `member_joined`
+
+Se publica cuando aparece un documento nuevo en `/groups/{groupId}/members`
+(no en la carga inicial). Destinatarios: los demás miembros del grupo.
+
+```json
+{
+  "eventType": "member_joined",
+  "groupId": "string",
+  "userId": "string",
+  "timestamp": "ISO-8601"
+}
+```
+
+### `streak_milestone`
+
+Se publica cuando `streakDays` de un usuario alcanza 7, 30, 100 o 365 (si un
+cambio cruza varios, solo el mayor). Destinatario: el propio usuario.
+
+```json
+{
+  "eventType": "streak_milestone",
+  "userId": "string",
+  "streakDays": 7,
+  "timestamp": "ISO-8601"
+}
+```
+
+### `streak_at_risk`
+
+No nace de un cambio en Firestore sino de un chequeo periódico: desde la hora
+configurada (`STREAK_AT_RISK_HOUR`, por defecto 20 en
+`America/Argentina/Buenos_Aires`), todo usuario con `streakDays > 0` cuyo
+`lastUsageAt` no sea de hoy. Máximo una vez por usuario por día.
+**Desactivado por defecto** (`STREAK_AT_RISK_ENABLED=true` para activarlo).
+Destinatario: el propio usuario.
+
+```json
+{
+  "eventType": "streak_at_risk",
+  "userId": "string",
+  "streakDays": 5,
+  "timestamp": "ISO-8601"
+}
+```
+
 ---
 
 ## 5. Modelo de datos en Firestore
@@ -139,6 +199,10 @@ Este servicio **nunca escribe** en Firestore. Solo lee los siguientes campos:
 | `ranking_changed` | usuarios que bajaron de posición | `"Ranking del grupo"` | `"Te pasaron en el ranking 📉"` |
 | `challenge_ended` | el `winner` del desafío | `"¡Desafío finalizado!"` | `"¡Ganaste el desafío! 🏆"` |
 | `streak_broken` | el `userId` del evento | `"¡Tu racha se interrumpió!"` | `"Perdiste tu racha 😔"` |
+| `challenge_started` | todos los miembros del grupo | `"¡Nuevo desafío!"` | `"Empezó un desafío en tu grupo. ¡A dar lo mejor! 💪"` |
+| `member_joined` | los demás miembros del grupo | `"Nuevo miembro en tu grupo"` | `"{displayName} se unió a tu grupo 👋"` |
+| `streak_milestone` | el `userId` del evento | `"¡Nuevo récord de racha!"` | `"¡Llevas {streakDays} días de racha! Sigue así 🔥"` |
+| `streak_at_risk` | el `userId` del evento | `"¡Tu racha está en riesgo!"` | `"Te quedan pocas horas para mantener tu racha de {streakDays} días ⏳"` |
 
 Para `ranking_changed`: se comparan `previousRanking` y `newRanking` para
 identificar qué usuarios bajaron de posición (su `rank` aumentó); solo ellos
@@ -169,7 +233,7 @@ Reglas adicionales:
 
 ## 8. Logging
 
-Formato consistente en los tres consumidores. Incluir siempre `userId` y
+Formato consistente en todos los consumidores. Incluir siempre `userId` y
 `groupId` cuando estén disponibles.
 
 ```

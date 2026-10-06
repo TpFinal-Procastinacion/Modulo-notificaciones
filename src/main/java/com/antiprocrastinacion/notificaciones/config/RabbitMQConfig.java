@@ -34,6 +34,26 @@ public class RabbitMQConfig {
     }
 
     @Bean
+    public Queue challengeStartedQueue() {
+        return QueueBuilder.durable("challenge_started").build();
+    }
+
+    @Bean
+    public Queue memberJoinedQueue() {
+        return QueueBuilder.durable("member_joined").build();
+    }
+
+    @Bean
+    public Queue streakMilestoneQueue() {
+        return QueueBuilder.durable("streak_milestone").build();
+    }
+
+    @Bean
+    public Queue streakAtRiskQueue() {
+        return QueueBuilder.durable("streak_at_risk").build();
+    }
+
+    @Bean
     public ObjectMapper objectMapper() {
         return new ObjectMapper();
     }

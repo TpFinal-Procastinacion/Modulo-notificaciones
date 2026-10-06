@@ -43,6 +43,18 @@ class RabbitMQConfigTest {
         assertThat(queue.isDurable()).isTrue();
     }
 
+    @Test
+    void newEventQueues_areDurableAndNamedCorrectly() {
+        assertThat(config.challengeStartedQueue().getName()).isEqualTo("challenge_started");
+        assertThat(config.memberJoinedQueue().getName()).isEqualTo("member_joined");
+        assertThat(config.streakMilestoneQueue().getName()).isEqualTo("streak_milestone");
+        assertThat(config.streakAtRiskQueue().getName()).isEqualTo("streak_at_risk");
+        assertThat(config.challengeStartedQueue().isDurable()).isTrue();
+        assertThat(config.memberJoinedQueue().isDurable()).isTrue();
+        assertThat(config.streakMilestoneQueue().isDurable()).isTrue();
+        assertThat(config.streakAtRiskQueue().isDurable()).isTrue();
+    }
+
     // ── Converter ───────────────────────────────────────────────────────────
 
     @Test
