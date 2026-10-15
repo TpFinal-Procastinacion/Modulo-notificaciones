@@ -5,6 +5,7 @@
 /app/src/main/java/com/antiprocrastinacion/notificaciones/event/model/ChallengeStartedEvent.java
 /app/src/main/java/com/antiprocrastinacion/notificaciones/consumer/ChallengeEndedConsumer.java
 /app/src/main/java/com/antiprocrastinacion/notificaciones/consumer/RankingChangedConsumer.java
+/app/src/main/java/com/antiprocrastinacion/notificaciones/scheduler/QuietHoursScheduler.java
 /app/src/main/java/com/antiprocrastinacion/notificaciones/config/FirebaseConfig.java
 /app/src/main/java/com/antiprocrastinacion/notificaciones/NotificacionesApplication.java
 /app/src/main/java/com/antiprocrastinacion/notificaciones/event/model/RankingChangedEvent.java
@@ -16,6 +17,8 @@
 /app/src/main/java/com/antiprocrastinacion/notificaciones/config/RabbitMQConfig.java
 /app/src/main/java/com/antiprocrastinacion/notificaciones/repository/FirestoreReadRepository.java
 /app/src/main/java/com/antiprocrastinacion/notificaciones/consumer/StreakAtRiskConsumer.java
+/app/src/main/java/com/antiprocrastinacion/notificaciones/config/QuietHours.java
 /app/src/main/java/com/antiprocrastinacion/notificaciones/service/UserNotifier.java
 /app/src/main/java/com/antiprocrastinacion/notificaciones/event/model/ChallengeEndedEvent.java
 /app/src/main/java/com/antiprocrastinacion/notificaciones/consumer/StreakMilestoneConsumer.java
+/app/src/main/java/com/antiprocrastinacion/notificaciones/repository/FirestoreRetry.java

@@ -2,8 +2,8 @@ package com.antiprocrastinacion.notificaciones.repository;
 
 import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.Firestore;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
@@ -12,13 +12,41 @@ import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 
 @Repository
-@RequiredArgsConstructor
 @Slf4j
 public class FirestoreReadRepository {
 
     private final Firestore firestore;
+    private final FirestoreRetry retry;
+
+    @Autowired
+    public FirestoreReadRepository(Firestore firestore, FirestoreRetry retry) {
+        this.firestore = firestore;
+        this.retry = retry;
+    }
+
+    /** Sin reintentos (lo usan los tests). */
+    public FirestoreReadRepository(Firestore firestore) {
+        this(firestore, FirestoreRetry.none());
+    }
 
     public Optional<String> getFcmToken(String userId) {
+        return retry.call("getFcmToken userId=" + userId, () -> readFcmToken(userId));
+    }
+
+    public Optional<String> getChallengeWinner(String groupId, String challengeId) {
+        return retry.call("getChallengeWinner groupId=" + groupId + " challengeId=" + challengeId,
+                () -> readChallengeWinner(groupId, challengeId));
+    }
+
+    public List<String> getGroupMemberIds(String groupId) {
+        return retry.call("getGroupMemberIds groupId=" + groupId, () -> readGroupMemberIds(groupId));
+    }
+
+    public Optional<String> getDisplayName(String userId) {
+        return retry.call("getDisplayName userId=" + userId, () -> readDisplayName(userId));
+    }
+
+    private Optional<String> readFcmToken(String userId) {
         try {
             DocumentSnapshot doc = firestore
                     .collection("users")
@@ -52,7 +80,7 @@ public class FirestoreReadRepository {
         }
     }
 
-    public Optional<String> getChallengeWinner(String groupId, String challengeId) {
+    private Optional<String> readChallengeWinner(String groupId, String challengeId) {
         try {
             DocumentSnapshot doc = firestore
                     .collection("groups")
@@ -90,7 +118,7 @@ public class FirestoreReadRepository {
         }
     }
 
-    public List<String> getGroupMemberIds(String groupId) {
+    private List<String> readGroupMemberIds(String groupId) {
         try {
             return firestore
                     .collection("groups")
@@ -108,7 +136,7 @@ public class FirestoreReadRepository {
         }
     }
 
-    public Optional<String> getDisplayName(String userId) {
+    private Optional<String> readDisplayName(String userId) {
         try {
             DocumentSnapshot doc = firestore
                     .collection("users")

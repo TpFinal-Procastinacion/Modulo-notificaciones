@@ -79,6 +79,13 @@ Reglas generales:
 - Este servicio solo **consume** de estas colas, **nunca publica** en ellas
 
 Siete colas, todas **durables**, mensajes **persistentes**.
+
+Cada cola tiene su **cola de fallidos** `<nombre>.dlq` (por ejemplo `streak_broken.dlq`):
+la cola principal se declara con `x-dead-letter-exchange: ""` y
+`x-dead-letter-routing-key: <nombre>.dlq`, así que todo mensaje que el consumidor
+rechaza (NACK sin requeue) RabbitMQ lo mueve solo a su `.dlq` en vez de borrarlo.
+**Ambos servicios deben declarar las colas con exactamente esos argumentos**; si
+difieren, RabbitMQ rechaza la declaración (`PRECONDITION_FAILED`).
 El nombre de la cola es igual al `eventType`.
 
 ### `ranking_changed`
@@ -220,10 +227,17 @@ procesamiento.
 | Procesamiento exitoso (push enviado) | ACK |
 | Token ausente o vacío en Firestore | Log WARN + ACK (no reintentar) |
 | Token rechazado por FCM | Log WARN + ACK (no reintentar) |
-| Falla total de Firestore al resolver destinatario | NACK sin requeue |
-| Payload malformado o campos faltantes | Log ERROR + NACK sin requeue |
+| Falla de Firestore al resolver destinatario | Hasta 3 intentos con espera creciente (500 ms, 1 s); si sigue fallando, NACK sin requeue → `.dlq` |
+| Payload malformado o campos faltantes | Log ERROR + NACK sin requeue → `.dlq` |
+| Excepción no prevista en el consumidor | El contenedor rechaza sin reencolar → `.dlq` |
+| `streak_at_risk` de un día anterior | Log INFO `result=DISCARDED_EXPIRED` + ACK (ya no tiene sentido) |
 
 Reglas adicionales:
+- **Horario de silencio** (por defecto de 23 a 8, hora de Argentina): los consumidores se
+  detienen y los mensajes esperan en la cola; se procesan al terminar el horario. Configurable con
+  `QUIET_HOURS_ENABLED`, `QUIET_HOURS_START`, `QUIET_HOURS_END` y `QUIET_HOURS_ZONE`.
+- Los mensajes de una `.dlq` se pueden reprocesar devolviéndolos a su cola original
+  (el panel de pruebas de `broker-dev` tiene un botón para eso).
 - Un token inválido **no es motivo de NACK**: reintentarlo no lo va a arreglar.
 - Las excepciones de FCM **nunca se propagan** fuera del consumidor.
 - Nunca exponer stack traces ni credenciales en logs.

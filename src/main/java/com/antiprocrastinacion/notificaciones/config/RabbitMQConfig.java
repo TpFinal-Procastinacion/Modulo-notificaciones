@@ -2,6 +2,7 @@ package com.antiprocrastinacion.notificaciones.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.amqp.core.AcknowledgeMode;
+import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.core.Queue;
@@ -14,43 +15,70 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @Configuration
 public class RabbitMQConfig {
 
+    /** Sufijo de la cola de fallidos de cada cola: streak_broken → streak_broken.dlq. */
+    public static final String DLQ_SUFFIX = ".dlq";
+
+    public static final List<String> EVENT_QUEUES = List.of(
+            "ranking_changed", "challenge_ended", "streak_broken",
+            "challenge_started", "member_joined", "streak_milestone", "streak_at_risk");
+
+    /**
+     * Cola durable cuyos mensajes rechazados (NACK sin reencolar) RabbitMQ mueve solo a {@code <nombre>.dlq}.
+     * Debe declararse igual que en el Módulo de eventos: si los argumentos difieren, RabbitMQ
+     * rechaza la declaración (PRECONDITION_FAILED).
+     */
+    static Queue withDeadLetter(String name) {
+        return QueueBuilder.durable(name)
+                .deadLetterExchange("")
+                .deadLetterRoutingKey(name + DLQ_SUFFIX)
+                .build();
+    }
+
+    @Bean
+    public Declarables deadLetterQueues() {
+        return new Declarables(EVENT_QUEUES.stream()
+                .map(name -> QueueBuilder.durable(name + DLQ_SUFFIX).build())
+                .toList());
+    }
+
     @Bean
     public Queue rankingChangedQueue() {
-        return QueueBuilder.durable("ranking_changed").build();
+        return withDeadLetter("ranking_changed");
     }
 
     @Bean
     public Queue challengeEndedQueue() {
-        return QueueBuilder.durable("challenge_ended").build();
+        return withDeadLetter("challenge_ended");
     }
 
     @Bean
     public Queue streakBrokenQueue() {
-        return QueueBuilder.durable("streak_broken").build();
+        return withDeadLetter("streak_broken");
     }
 
     @Bean
     public Queue challengeStartedQueue() {
-        return QueueBuilder.durable("challenge_started").build();
+        return withDeadLetter("challenge_started");
     }
 
     @Bean
     public Queue memberJoinedQueue() {
-        return QueueBuilder.durable("member_joined").build();
+        return withDeadLetter("member_joined");
     }
 
     @Bean
     public Queue streakMilestoneQueue() {
-        return QueueBuilder.durable("streak_milestone").build();
+        return withDeadLetter("streak_milestone");
     }
 
     @Bean
     public Queue streakAtRiskQueue() {
-        return QueueBuilder.durable("streak_at_risk").build();
+        return withDeadLetter("streak_at_risk");
     }
 
     @Bean
@@ -89,6 +117,8 @@ public class RabbitMQConfig {
         factory.setConnectionFactory(connectionFactory);
         factory.setAcknowledgeMode(AcknowledgeMode.MANUAL);
         factory.setMessageConverter(listenerMessageConverter());
+        // Una excepción no prevista en un consumidor no debe reencolar el mensaje en bucle: va a la DLQ.
+        factory.setDefaultRequeueRejected(false);
         return factory;
     }
 }

@@ -63,6 +63,16 @@ Started NotificacionesApplication in X.XXX seconds
 | `RABBITMQ_USER` | Usuario de RabbitMQ |
 | `RABBITMQ_PASS` | Contraseña de RabbitMQ |
 
+Opcionales:
+
+| Variable | Por defecto | Qué hace |
+|---|---|---|
+| `QUIET_HOURS_ENABLED` | `true` | activa el horario de silencio |
+| `QUIET_HOURS_START` / `QUIET_HOURS_END` | `23` / `8` | de qué hora a qué hora no se envían notificaciones (los mensajes esperan en la cola) |
+| `QUIET_HOURS_ZONE` | `America/Argentina/Buenos_Aires` | zona horaria del horario de silencio |
+| `FIRESTORE_RETRY_ATTEMPTS` | `3` | intentos de lectura de Firestore antes de mandar el mensaje a la cola de fallidos |
+| `FIRESTORE_RETRY_BACKOFF_MS` | `500` | espera antes del primer reintento (se duplica en cada uno) |
+
 Si alguna variable está ausente, el servicio falla al arrancar con un mensaje
 que indica exactamente qué variable falta.
 

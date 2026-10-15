@@ -2,13 +2,16 @@
 /app/src/test/java/com/antiprocrastinacion/notificaciones/service/FcmNotificationServiceTest.java
 /app/src/test/java/com/antiprocrastinacion/notificaciones/consumer/StreakBrokenConsumerTest.java
 /app/src/test/java/com/antiprocrastinacion/notificaciones/repository/FirestoreReadRepositoryGroupTest.java
+/app/src/test/java/com/antiprocrastinacion/notificaciones/repository/FirestoreRetryTest.java
 /app/src/test/java/com/antiprocrastinacion/notificaciones/config/FirebaseConfigTest.java
+/app/src/test/java/com/antiprocrastinacion/notificaciones/config/QuietHoursTest.java
 /app/src/test/java/com/antiprocrastinacion/notificaciones/service/UserNotifierTest.java
 /app/src/test/java/com/antiprocrastinacion/notificaciones/consumer/MemberJoinedConsumerTest.java
 /app/src/test/java/com/antiprocrastinacion/notificaciones/event/model/EventDeserializationTest.java
 /app/src/test/java/com/antiprocrastinacion/notificaciones/consumer/RankingChangedConsumerTest.java
 /app/src/test/java/com/antiprocrastinacion/notificaciones/config/RabbitMQConfigTest.java
 /app/src/test/java/com/antiprocrastinacion/notificaciones/consumer/ChallengeStartedConsumerTest.java
+/app/src/test/java/com/antiprocrastinacion/notificaciones/scheduler/QuietHoursSchedulerTest.java
 /app/src/test/java/com/antiprocrastinacion/notificaciones/consumer/StreakAtRiskConsumerTest.java
 /app/src/test/java/com/antiprocrastinacion/notificaciones/repository/FirestoreReadRepositoryTest.java
 /app/src/test/java/com/antiprocrastinacion/notificaciones/consumer/StreakMilestoneConsumerTest.java

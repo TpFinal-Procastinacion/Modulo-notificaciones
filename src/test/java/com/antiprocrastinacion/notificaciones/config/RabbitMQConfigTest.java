@@ -55,6 +55,32 @@ class RabbitMQConfigTest {
         assertThat(config.streakAtRiskQueue().isDurable()).isTrue();
     }
 
+    @Test
+    void everyEventQueueDeadLettersToItsOwnDlq() {
+        for (String name : RabbitMQConfig.EVENT_QUEUES) {
+            Queue queue = RabbitMQConfig.withDeadLetter(name);
+            assertThat(queue.getArguments())
+                    .containsEntry("x-dead-letter-exchange", "")
+                    .containsEntry("x-dead-letter-routing-key", name + ".dlq");
+        }
+        assertThat(config.streakBrokenQueue().getArguments())
+                .containsEntry("x-dead-letter-routing-key", "streak_broken.dlq");
+    }
+
+    @Test
+    void declaresOneDurableDlqPerEventQueue() {
+        assertThat(config.deadLetterQueues().getDeclarablesByType(Queue.class))
+                .extracting(Queue::getName)
+                .containsExactlyInAnyOrderElementsOf(
+                        RabbitMQConfig.EVENT_QUEUES.stream().map(n -> n + ".dlq").toList());
+    }
+
+    @Test
+    void rabbitListenerContainerFactory_doesNotRequeueUnexpectedFailures() {
+        Object requeue = ReflectionTestUtils.getField(buildFactory(), "defaultRequeueRejected");
+        assertThat(requeue).isEqualTo(Boolean.FALSE);
+    }
+
     // ── Converter ───────────────────────────────────────────────────────────
 
     @Test
