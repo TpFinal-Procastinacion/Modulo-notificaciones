@@ -2,6 +2,7 @@ package com.antiprocrastinacion.notificaciones.repository;
 
 import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.Firestore;
+import com.google.cloud.firestore.QueryDocumentSnapshot;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
@@ -96,17 +97,28 @@ public class FirestoreReadRepository {
 
             String winner = doc.getString("winner");
 
-            if (winner == null && !doc.contains("winner")) {
+            if (StringUtils.hasText(winner)) {
+                return Optional.of(winner);
+            }
+
+            // El esquema real de Firestore no guarda "winner" en el desafío (este servicio no
+            // modifica Firestore): el ganador es el miembro del grupo con rank 1.
+            log.info("Challenge winner field absent, using rank 1 member groupId={} challengeId={}",
+                    groupId, challengeId);
+            List<QueryDocumentSnapshot> top = firestore
+                    .collection("groups")
+                    .document(groupId)
+                    .collection("members")
+                    .whereEqualTo("rank", 1)
+                    .limit(1)
+                    .get().get()
+                    .getDocuments();
+
+            if (top == null || top.isEmpty()) {
                 log.warn("Challenge winner absent groupId={} challengeId={}", groupId, challengeId);
                 return Optional.empty();
             }
-
-            if (!StringUtils.hasText(winner)) {
-                log.warn("Challenge winner blank groupId={} challengeId={}", groupId, challengeId);
-                return Optional.empty();
-            }
-
-            return Optional.of(winner);
+            return Optional.of(top.get(0).getId());
 
         } catch (ExecutionException e) {
             throw new RuntimeException(
