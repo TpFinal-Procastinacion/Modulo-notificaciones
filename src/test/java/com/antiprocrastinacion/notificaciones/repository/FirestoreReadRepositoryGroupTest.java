@@ -1,6 +1,7 @@
 package com.antiprocrastinacion.notificaciones.repository;
 
 import com.google.api.core.ApiFuture;
+import com.google.api.core.ApiFutures;
 import com.google.cloud.firestore.CollectionReference;
 import com.google.cloud.firestore.DocumentReference;
 import com.google.cloud.firestore.DocumentSnapshot;
@@ -45,6 +46,18 @@ class FirestoreReadRepositoryGroupTest {
     }
 
     @Test
+    void getGroupMemberIds_readsParticipantReferences() {
+        DocumentReference group = groupReference();
+        DocumentSnapshot snapshot = mock(DocumentSnapshot.class);
+        DocumentReference user = mock(DocumentReference.class);
+        when(user.getId()).thenReturn("u1");
+        when(snapshot.get("participants")).thenReturn(List.of(user));
+        when(group.get()).thenReturn(ApiFutures.immediateFuture(snapshot));
+
+        assertThat(repository.getGroupMemberIds("g1")).containsExactly("u1");
+    }
+
+    @Test
     void getDisplayName_returnsNameOrEmpty() throws Exception {
         DocumentSnapshot doc = userDoc("u1");
         when(doc.exists()).thenReturn(true);
@@ -59,15 +72,22 @@ class FirestoreReadRepositoryGroupTest {
     }
 
     private ApiFuture<QuerySnapshot> membersFuture() {
-        CollectionReference groups = mock(CollectionReference.class);
-        DocumentReference group = mock(DocumentReference.class);
+        DocumentReference group = groupReference();
         CollectionReference members = mock(CollectionReference.class);
         ApiFuture<QuerySnapshot> future = mock(ApiFuture.class);
-        when(firestore.collection("groups")).thenReturn(groups);
-        when(groups.document("g1")).thenReturn(group);
+        DocumentSnapshot legacyGroup = mock(DocumentSnapshot.class);
+        when(group.get()).thenReturn(ApiFutures.immediateFuture(legacyGroup));
         when(group.collection("members")).thenReturn(members);
         when(members.get()).thenReturn(future);
         return future;
+    }
+
+    private DocumentReference groupReference() {
+        CollectionReference groups = mock(CollectionReference.class);
+        DocumentReference group = mock(DocumentReference.class);
+        when(firestore.collection("groups")).thenReturn(groups);
+        when(groups.document("g1")).thenReturn(group);
+        return group;
     }
 
     private DocumentSnapshot userDoc(String userId) throws Exception {

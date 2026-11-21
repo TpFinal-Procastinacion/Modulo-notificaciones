@@ -1,5 +1,6 @@
 package com.antiprocrastinacion.notificaciones.repository;
 
+import com.google.cloud.firestore.DocumentReference;
 import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.QueryDocumentSnapshot;
@@ -132,10 +133,17 @@ public class FirestoreReadRepository {
 
     private List<String> readGroupMemberIds(String groupId) {
         try {
-            return firestore
-                    .collection("groups")
-                    .document(groupId)
-                    .collection("members")
+            DocumentReference group = firestore.collection("groups").document(groupId);
+            Object participants = group.get().get().get("participants");
+            if (participants instanceof List<?> references) {
+                return references.stream()
+                        .filter(DocumentReference.class::isInstance)
+                        .map(DocumentReference.class::cast)
+                        .map(DocumentReference::getId)
+                        .distinct()
+                        .toList();
+            }
+            return group.collection("members")
                     .get().get()
                     .getDocuments().stream()
                     .map(DocumentSnapshot::getId)
